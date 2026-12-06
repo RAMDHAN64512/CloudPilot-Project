@@ -1,34 +1,53 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
-from app.api.routes.health import router as health_router
+from app.api.routes.system import router as system_router
 from app.core.config import settings
-from app.core.logging import setup_logging, logger
-
-setup_logging()
+from app.core.logging import logger
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    description="Self-Service Cloud Infrastructure and DevOps Platform",
     version=settings.PROJECT_VERSION,
-    debug=settings.DEBUG
+    description="CloudPilot - Self-Service Cloud Infrastructure & DevOps Platform",
 )
 
-app.include_router(health_router)
+# CORS Configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Prometheus Instrumentation
+Instrumentator(
+    should_group_status_codes=False,
+).instrument(app).expose(app)
+
+# Routes
+app.include_router(system_router)
 
 
-@app.on_event("startup")
-def startup_event():
-    logger.info("%s API started", settings.PROJECT_NAME)
+@app.get("/", tags=["Root"])
+async def root():
+    return {
+        "project": "CloudPilot",
+        "status": "running",
+        "message": "CloudPilot API is running successfully",
+    }
 
 
-@app.get("/")
-def root():
-    logger.info("Root endpoint accessed")
+@app.get("/health", tags=["Health"])
+async def health_check():
+    logger.info("Health check endpoint accessed")
 
     return {
-        "project": settings.PROJECT_NAME,
-        "version": settings.PROJECT_VERSION,
-        "environment": settings.ENVIRONMENT,
-        "status": "running",
-        "message": "Welcome to CloudPilot Platform"
+        "status": "healthy",
+        "service": "CloudPilot Backend",
+        "message": "API is running successfully",
     }
