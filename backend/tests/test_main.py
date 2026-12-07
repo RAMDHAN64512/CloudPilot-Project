@@ -14,4 +14,4 @@ def test_root_endpoint():
 
     assert data["project"] == "CloudPilot"
     assert data["status"] == "running"
-    assert data["message"] == "Welcome to CloudPilot Platform"
+    assert data["message"] == "CloudPilot API is running successfully"
