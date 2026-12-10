@@ -33,3 +33,9 @@ Thumbs.db
 # Logs
 *.log
 logs/
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
