@@ -1,17 +1,7 @@
 
-terraform {
-  required_providers {
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
-    }
-  }
-}
+module "cloudpilot_file" {
+  source = "./modules/local-file"
 
-provider "local" {}
-
-
-resource "local_file" "cloudpilot" {
-  filename = "${path.module}/cloudpilot-info.txt"
-  content  = "${var.project_name}: ${var.project_message}"
+  project_name    = var.project_name
+  project_message = var.project_message
 }
