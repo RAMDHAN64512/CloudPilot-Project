@@ -157,3 +157,75 @@ def download_file_from_s3(file_name: str):
             status_code=500,
             detail=f"S3 download error: {str(e)}"
         )
+
+@router.get("/s3/files")
+def list_s3_files():
+    try:
+        s3 = boto3.client(
+            "s3",
+            region_name="ap-southeast-2"
+        )
+
+        bucket_name = os.getenv(
+            "AWS_S3_BUCKET",
+            "cloudwala-bucket"
+        )
+
+        response = s3.list_objects_v2(
+            Bucket=bucket_name
+        )
+
+        files = []
+
+        for obj in response.get("Contents", []):
+            files.append({
+                "file_name": obj["Key"],
+                "size_bytes": obj["Size"],
+                "last_modified": obj["LastModified"].isoformat()
+            })
+
+        return {
+            "status": "success",
+            "bucket": bucket_name,
+            "total_files": len(files),
+            "files": files
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"S3 listing error: {str(e)}"
+        )
+
+@router.delete("/s3/files/{file_name}")
+def delete_s3_file(file_name: str):
+    try:
+        s3 = boto3.client(
+            "s3",
+            region_name="ap-southeast-2"
+        )
+
+        bucket_name = os.getenv(
+            "AWS_S3_BUCKET",
+            "cloudwala-bucket"
+        )
+
+        file_name = PurePath(file_name).name
+
+        s3.delete_object(
+            Bucket=bucket_name,
+            Key=file_name
+        )
+
+        return {
+            "status": "success",
+            "message": "File deleted successfully",
+            "bucket": bucket_name,
+            "file_name": file_name
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"S3 delete error: {str(e)}"
+        )
