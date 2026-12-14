@@ -24,3 +24,6 @@ typing_extensions==4.16.0
 uvicorn==0.54.0
 psutil==6.0.0
 prometheus-fastapi-instrumentator
+boto3
+botocore[crt]
+python-multipart

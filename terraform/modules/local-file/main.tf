@@ -1,6 +1,5 @@
-
 resource "local_file" "this" {
-  filename = "${path.module}/cloudpilot-info.txt"
+  filename = "${path.module}/${var.environment}-cloudpilot-info.txt"
 
-  content = "${var.project_name}: ${var.project_message}"
+  content = "${var.project_name} - ${var.environment}: ${var.project_message}"
 }

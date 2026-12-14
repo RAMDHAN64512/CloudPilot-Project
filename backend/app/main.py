@@ -5,6 +5,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import settings
 from app.api.routes import system as system_router
+from app.api.routes import aws as aws_router
 
 
 app = FastAPI(
@@ -33,6 +34,7 @@ Instrumentator().instrument(app).expose(app)
 
 # API Routes
 app.include_router(system_router.router)
+app.include_router(aws_router.router)
 
 
 @app.get("/")

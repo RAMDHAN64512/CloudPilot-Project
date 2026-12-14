@@ -1,57 +1,64 @@
-
 services:
+    # 1. CloudPilot Backend
+    backend:
+        build:
+            context: ./backend
+            dockerfile: Dockerfile
+        container_name: cloudpilot-backend
+        ports:
+            - "8000:8000"
+        env_file:
+            - ./backend/.env
+        environment:
+            AWS_PROFILE: cloudpilot
+            AWS_DEFAULT_REGION: ap-southeast-2
+            AWS_CONFIG_FILE: /root/.aws/config
+            AWS_SHARED_CREDENTIALS_FILE: /root/.aws/credentials
+            AWS_SDK_LOAD_CONFIG: "1"
+        volumes:
+            - /root/.aws/config:/root/.aws/config:ro
+            - /root/.aws/credentials:/root/.aws/credentials:ro
+            - /root/.aws/login/cache:/root/.aws/login/cache:rw
+        restart: unless-stopped
 
-  # 1. CloudPilot Backend
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: cloudpilot-backend
-    ports:
-      - "8000:8000"
-    env_file:
-      - ./backend/.env
-    restart: unless-stopped
+    # 2. Prometheus
+    prometheus:
+        image: prom/prometheus:latest
+        container_name: cloudpilot-prometheus
+        ports:
+            - "9090:9090"
+        volumes:
+            - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - prometheus_data:/prometheus
+        command:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--web.enable-lifecycle"
+        restart: unless-stopped
 
-  # 2. Prometheus
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: cloudpilot-prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--web.enable-lifecycle"
-    restart: unless-stopped
+    # 3. Grafana
+    grafana:
+        image: grafana/grafana:latest
+        container_name: cloudpilot-grafana
+        ports:
+            - "3000:3000"
+        environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: admin
+        volumes:
+            - grafana_data:/var/lib/grafana
+        depends_on:
+            - prometheus
+        restart: unless-stopped
 
-  # 3. Grafana
-  grafana:
-    image: grafana/grafana:latest
-    container_name: cloudpilot-grafana
-    ports:
-      - "3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
-    volumes:
-      - grafana_data:/var/lib/grafana
-    depends_on:
-      - prometheus
-    restart: unless-stopped
+    # 4. Node Exporter
+    node-exporter:
+        image: prom/node-exporter:latest
+        container_name: cloudpilot-node-exporter
+        ports:
+            - "9100:9100"
+        restart: unless-stopped
 
-  # 4. Node Exporter
-  node-exporter:
-    image: prom/node-exporter:latest
-    container_name: cloudpilot-node-exporter
-    ports:
-      - "9100:9100"
-    restart: unless-stopped
-
-# Persistent Volumes
 volumes:
-  prometheus_data:
-  grafana_data:
+    prometheus_data:
+    grafana_data:
