@@ -229,3 +229,49 @@ def delete_s3_file(file_name: str):
             status_code=500,
             detail=f"S3 delete error: {str(e)}"
         )
+
+@router.get("/s3/files/{file_name}/metadata")
+def get_s3_file_metadata(file_name: str):
+    try:
+        s3 = boto3.client(
+            "s3",
+            region_name="ap-southeast-2"
+        )
+
+        bucket_name = os.getenv(
+            "AWS_S3_BUCKET",
+            "cloudwala-bucket"
+        )
+
+        file_name = PurePath(file_name).name
+
+        response = s3.head_object(
+            Bucket=bucket_name,
+            Key=file_name
+        )
+
+        return {
+            "status": "success",
+            "bucket": bucket_name,
+            "file_name": file_name,
+            "size_bytes": response["ContentLength"],
+            "content_type": response.get("ContentType"),
+            "last_modified": response["LastModified"].isoformat(),
+            "etag": response.get("ETag")
+        }
+
+    except Exception as e:
+        error_code = getattr(e, "response", {}).get(
+            "Error", {}
+        ).get("Code")
+
+        if error_code in ["404", "NoSuchKey", "NotFound"]:
+            raise HTTPException(
+                status_code=404,
+                detail="File not found in S3 bucket"
+            )
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"S3 metadata error: {str(e)}"
+        )
