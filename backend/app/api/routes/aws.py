@@ -70,9 +70,88 @@ def get_s3_buckets():
             status_code=500,
             detail=f"AWS S3 error: {str(e)}"
         )
+# @router.post("/s3/upload")
+# async def upload_file_to_s3(file: UploadFile = File(...)):
+#     try:
+#         s3 = boto3.client(
+#             "s3",
+#             region_name="ap-southeast-2"
+#         )
+
+#         bucket_name = os.getenv(
+#             "AWS_S3_BUCKET",
+#             "cloudwala-bucket"
+#         )
+
+#         file_name = PurePath(file.filename).name
+
+#         s3.upload_fileobj(
+#             file.file,
+#             bucket_name,
+#             file_name,
+#             ExtraArgs={
+#                 "ContentType": file.content_type or "application/octet-stream"
+#             }
+#         )
+
+#         return {
+#             "status": "success",
+#             "message": "File uploaded successfully",
+#             "bucket": bucket_name,
+#             "file_name": file_name
+#         }
+
+#     except Exception as e:
+#         raise HTTPException(
+#             status_code=500,
+#             detail=f"S3 upload error: {str(e)}"
+#         )
+
+#     finally:
+#         await file.close()
+  
 @router.post("/s3/upload")
 async def upload_file_to_s3(file: UploadFile = File(...)):
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+    ALLOWED_TYPES = {
+        ".txt": "text/plain",
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".csv": "text/csv"
+    }
+
     try:
+        file_name = os.path.basename(
+            file.filename.replace("\\", "/")
+        )
+
+        extension = os.path.splitext(file_name)[1].lower()
+
+        if not file_name or extension not in ALLOWED_TYPES:
+            raise HTTPException(
+                status_code=400,
+                detail="Unsupported file type"
+            )
+
+        if file.content_type != ALLOWED_TYPES[extension]:
+            raise HTTPException(
+                status_code=400,
+                detail="File content type does not match file extension"
+            )
+
+        file.file.seek(0, 2)
+        file_size = file.file.tell()
+        file.file.seek(0)
+
+        if file_size > MAX_FILE_SIZE:
+            raise HTTPException(
+                status_code=413,
+                detail="File size exceeds 10 MB limit"
+            )
+
         s3 = boto3.client(
             "s3",
             region_name="ap-southeast-2"
@@ -83,14 +162,12 @@ async def upload_file_to_s3(file: UploadFile = File(...)):
             "cloudwala-bucket"
         )
 
-        file_name = PurePath(file.filename).name
-
         s3.upload_fileobj(
             file.file,
             bucket_name,
             file_name,
             ExtraArgs={
-                "ContentType": file.content_type or "application/octet-stream"
+                "ContentType": file.content_type
             }
         )
 
@@ -98,8 +175,12 @@ async def upload_file_to_s3(file: UploadFile = File(...)):
             "status": "success",
             "message": "File uploaded successfully",
             "bucket": bucket_name,
-            "file_name": file_name
+            "file_name": file_name,
+            "size_bytes": file_size
         }
+
+    except HTTPException:
+        raise
 
     except Exception as e:
         raise HTTPException(
@@ -109,7 +190,7 @@ async def upload_file_to_s3(file: UploadFile = File(...)):
 
     finally:
         await file.close()
-        
+         
 @router.get("/s3/download/{file_name}")
 def download_file_from_s3(file_name: str):
     try:
